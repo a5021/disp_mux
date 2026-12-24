@@ -1,0 +1,70 @@
+#include "board_display.h"
+#include "stm32f0xx.h"
+
+/* High-byte slot selects for this board: digits 1..3 and the auxiliary slot. */
+static const uint16_t slot_select[DISP_MUX_SLOTS] = {
+  0x0200u,
+  0x0400u,
+  0x0800u,
+  0x1000u
+};
+
+static void display_gpio_init(void) {
+  const uint32_t pin_mask = (3u << (5u * 2u)) | (3u << (6u * 2u)) |
+                            (3u << (7u * 2u)) | (3u << (8u * 2u)) |
+                            (3u << (11u * 2u));
+  const uint32_t af_mask = (0xFu << 0u) | (0xFu << 12u);
+
+  /* PA5/PA7 = SPI1 SCK/MOSI (AF0), PA6 = MISO, PA8/PA11 = TIM1 CH1/CH4 (AF2). */
+  GPIOA->MODER = (GPIOA->MODER & ~pin_mask) |
+                 (2u << (5u * 2u)) | (2u << (6u * 2u)) | (2u << (7u * 2u)) |
+                 (2u << (8u * 2u)) | (2u << (11u * 2u));
+  GPIOA->AFR[0] &= ~((0xFu << (4u * 5u)) | (0xFu << (4u * 6u)) |
+                     (0xFu << (4u * 7u)));
+  GPIOA->AFR[1] = (GPIOA->AFR[1] & ~af_mask) | (2u << 0u) | (2u << 12u);
+  GPIOA->ODR |= (1u << 8u) | (1u << 11u);
+}
+
+static void display_spi_init(void) {
+  /* 16-bit frame, master, mode 0, software NSS, fPCLK/2 (4 MHz at 8 MHz HSI). */
+  SPI1->CR2 = SPI_CR2_DS;
+  SPI1->CR1 = SPI_CR1_MSTR | SPI_CR1_SPE | SPI_CR1_SSI | SPI_CR1_SSM;
+}
+
+static void display_dma_init(void) {
+  DMA1_Channel5->CNDTR = DISP_MUX_SLOTS;
+  DMA1_Channel5->CPAR = (uint32_t)(uintptr_t)&SPI1->DR;
+  DMA1_Channel5->CMAR = (uint32_t)(uintptr_t)&disp_frame[0];
+  DMA1_Channel5->CCR = DMA_CCR_EN | DMA_CCR_DIR | DMA_CCR_CIRC |
+                       DMA_CCR_MINC | DMA_CCR_PSIZE_0 | DMA_CCR_MSIZE_0;
+}
+
+static void display_tim_init(void) {
+  /* TIM1, 8 MHz timer clock, center-aligned mode 1:
+   * ARR = 9999 -> 2.5 ms period; RCR = 1 -> update/DMA every 2.5 ms;
+   * CH1 (LATCH) CCR=1, CH4 (OUT_E blanking) CCR=180. */
+  TIM1->ARR = 10000u - 1u;
+  TIM1->CCMR1 = TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_2;
+  TIM1->CCMR2 = TIM_CCMR2_OC4M_1 | TIM_CCMR2_OC4M_2;
+  TIM1->CCR1 = 1u;
+  TIM1->CCR4 = 180u;
+  TIM1->CCER = TIM_CCER_CC1E | TIM_CCER_CC4E;
+  TIM1->DIER = TIM_DIER_UDE;
+  TIM1->RCR = 1u;
+  TIM1->BDTR = TIM_BDTR_MOE;
+}
+
+void board_display_init(void) {
+  RCC->AHBENR |= RCC_AHBENR_DMAEN | RCC_AHBENR_GPIOAEN;
+  RCC->APB2ENR |= RCC_APB2ENR_TIM1EN | RCC_APB2ENR_SPI1EN;
+
+  disp_init(slot_select);
+  display_gpio_init();
+  display_spi_init();
+  display_dma_init();
+  display_tim_init();
+}
+
+void board_display_start(void) {
+  TIM1->CR1 = TIM_CR1_CEN | TIM_CR1_CMS_0;
+}

@@ -1,0 +1,154 @@
+# disp_mux example
+
+Minimal buildable example for the portable `disp_mux` library (`../..`).
+It demonstrates how to connect the library frame buffer to STM32F030 scan
+hardware without carrying the full panel application.
+
+The display interface is a **16-bit constant-current LED sink driver**:
+MBI5026, TB62726, STP16CP05 or TLC5926 (or an equivalent part). These chips
+combine a 16-bit serial shift register, latch, output enable and 16
+constant-current sink outputs; LED current is set by one external resistor on
+the `R-EXT`/`REXT` pin, not by resistors in every segment line. Logic `1` in a
+frame bit turns the corresponding sink output ON (pulls the load to GND).
+
+The example shows the static picture `12` on digits 0 and 1 and drives the
+generic slot 3 as eight LEDs plus auxiliary control bits. The scan itself is
+done continuously by TIM1, DMA1 channel 5 and SPI1.
+
+## Files
+
+- `inc/board_display.h` — board-specific slot 3 control bits and port API.
+- `src/board_display.c` — hardware port: clock enables, display GPIO pins,
+  SPI1, DMA channel 5 and TIM1 configuration, plus binding `disp_frame`.
+- `src/main.c` — minimal `main()` and `disp_*` usage example.
+- `inc/stm32f030x8.h`, `inc/stm32f0xx.h`, `inc/CMSIS/`, `inc/system_stm32f0xx.h`
+  — device headers.
+- `src/startup_stm32f030x8.s`, `src/system_stm32f0xx.c` — startup and clock setup.
+- `Makefile`, `MDK-ARM/Project.uvprojx`, linker script, J-Flash project.
+
+## Build
+
+```sh
+make
+```
+
+Produces `build/project.elf`, `build/project.hex`, `build/project.bin` using
+`arm-none-eabi-gcc` (`-Wall -Werror -Wextra -Wpedantic -O3 -flto`).
+`make debug` builds debug variant, `make clean` removes build output.
+
+## MCU connections
+
+The driver's pins have different names in different datasheets; the functional
+mapping used by this example is:
+
+| MCU pin | STM32 function | LED driver pin | Function |
+|---|---|---|---|
+| PA5 | SPI1_SCK (AF0) | SCLK / CLK | shift clock |
+| PA7 | SPI1_MOSI (AF0) | SDI / SIN | serial data input |
+| PA8 | TIM1_CH1 (AF2) | LATCH / LE / LAT | latch strobe |
+| PA11 | TIM1_CH4 (AF2) | OE# / BLANK | output enable (active low) |
+| PA6 | SPI1_MISO (AF0) | — | not connected |
+
+SPI1 is a 16-bit master, mode 0, MSB first, 4 MHz (PCLK/2 at 8 MHz HSI). The
+16 bits of one slot word go to the driver's 16-bit shift register, then
+LATCH transfers them to the output latch. `OE#` is held high during reset
+(recommended external pull-up) so outputs stay off until firmware takes
+control; during scanning PA11 generates a short high blanking pulse around
+each latch edge.
+
+## Driver outputs
+
+The frame word is little-endian halfword; for the usual driver input order
+(the last bit shifted in reaches OUT0):
+
+| Raw frame bits | Driver outputs | Load |
+|---|---|---|
+| bit 0..7 (low byte) | OUT0..OUT7 | segments A, B, C, D, E, F, G, DP sinks |
+| bit 8 (`0x0100`) | OUT8 | auxiliary LED / `AUX_LED_WAIT` sink |
+| bit 9 (`0x0200`) | OUT9 | digit 0 select switch sink (`TUBE_1`) |
+| bit 10 (`0x0400`) | OUT10 | digit 1 select switch sink (`TUBE_2`) |
+| bit 11 (`0x0800`) | OUT11 | digit 2 select switch sink (`TUBE_3`) |
+| bit 12 (`0x1000`) | OUT12 | slot 3 select / LED bank switch sink (`TUBE_4`) |
+| bit 13..15 (`0x2000..0x8000`) | OUT13..OUT15 | free/raw control lines |
+
+Check the exact shift order and package pinout for the chosen part
+(MBI5026/TB62726/STP16CP05/TLC5926). All four families are 16-channel
+constant-current sinks with serial input, clock, latch and output enable; pin
+numbers, latch edge and output numbering vary, so follow the specific
+datasheet.
+
+### Seven-segment digits
+
+For common-anode seven-segment displays:
+
+- OUT0..OUT7 are shared segment cathode sinks (A..G, DP); each segment of all
+  digits connects to the corresponding OUT pin.
+- Each digit's common anode is supplied from the LED rail through a high-side
+  PNP/P-channel MOSFET switch. Its control node is pulled low through the
+  corresponding driver output (OUT9, OUT10, OUT11; OUT12 for a fourth digit)
+  and held off by a pull-up resistor when that output is not sinking.
+- During slot 0 only OUT9 is active, so digit 0 receives its segment pattern;
+  during slot 1 only OUT10 is active; etc. One slot lasts 2.5 ms and the
+  4-slot frame lasts 10 ms (100 Hz).
+
+For common-cathode displays or parts with different output polarity, add the
+required inverting high-side/low-side driver stage; the frame bits themselves
+remain active-high ones for the sink outputs.
+
+### Slot 3 variants
+
+- **Fourth seven-segment digit:** wire its common anode like the other digits
+  with OUT12 as select and share OUT0..OUT7 segment cathodes. Use
+  `disp_set_digit(3, mask)` with `slot_select[3] = 0x1000`.
+- **Eight discrete LEDs:** connect each LED anode to the LED supply through
+  the shared OUT0..OUT7 segment sinks; the bank's common return/supply is
+  enabled by OUT12 only in slot 3. The separate auxiliary LED can be connected
+  from the positive rail to OUT8 (bit 8 = `0x0100`), which is active only in
+  slot 3 because other slots have this bit low.
+- **Other contacts:** OUT8, OUT13..OUT15 are high-byte bits that are zero in
+  slots 0..2 and controllable in slot 3. OUT0..OUT7 carry segment data in every
+  slot, so arbitrary loads on them need external gating/latching. All slot 3
+  signals are time-qualified for 2.5 ms out of 10 ms; they are not static DC
+  outputs.
+
+## How the connection works in software
+
+`board_display_init()` runs with the scan stopped:
+
+1. Enables GPIOA, DMA1, SPI1 and TIM1 clocks (HSI 8 MHz default).
+2. Calls `disp_init(slot_select)` with slot selects
+   `0x0200`, `0x0400`, `0x0800`, `0x1000`.
+3. Configures PA5/PA7 as SPI1 SCK/MOSI, PA8/PA11 as TIM1 CH1/CH4, SPI1 as
+   16-bit master at 4 MHz, DMA1 channel 5 circular (4 halfwords from
+   `disp_frame` to `SPI1->DR`), and TIM1 center-aligned PWM:
+   - `ARR = 9999`: 2.5 ms period;
+   - `RCR = 1`: update/DMA every 2.5 ms;
+   - `CCR1 = 1` (`LATCH`), `CCR4 = 180` (`OUT_E` blanking).
+4. `board_display_start()` sets `TIM1->CR1 = CEN | CMS0` and the hardware
+   refreshes the four slots continuously.
+
+The application changes `disp_frame` only through the `disp_*` API; the CPU
+never scans slots. Four 2.5 ms slots make a 10 ms frame (100 Hz).
+
+## Power and reset notes
+
+- Power the LED driver from the logic supply required by the chosen part
+  (check VIH against 3.3 V STM32 outputs if using a 5 V part); put 100 nF
+  decoupling at the driver.
+- Fit the current-setting resistor on `R-EXT`/`REXT` according to the driver
+  datasheet. Do not fit per-segment ballast resistors unless required by the
+  display module.
+- `OE#` should have a pull-up to keep the display blank while MCU pins are
+  high-impedance; LATCH should have a pull-down to avoid accidental latches
+  during reset. Add pull-downs on SCLK/SDI if the driver input structure
+  requires them.
+- Digit common switches carry the sum of all active segment currents; use
+  transistors/MOSFETS sized for that current, not the driver output directly.
+
+## Porting
+
+The hardware-specific part is isolated in `board_display.c`. For another board
+or MCU, replace that file and call `disp_init()` plus bind your scan source
+to `disp_frame`. The core library in `../..` stays unchanged.
+
+See `../../README.md` for the frame format and API reference.

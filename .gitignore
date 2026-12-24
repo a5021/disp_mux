@@ -1,0 +1,26 @@
+# Build output
+build/
+examples/*/build/
+examples/*/build-*/
+
+# Keil MDK generated output (keep Project.uvprojx tracked)
+examples/*/MDK-ARM/Objects/
+examples/*/MDK-ARM/Listings/
+examples/*/MDK-ARM/RTE/
+*.uvguix.*
+*.uvoptx
+
+# Logs and backups
+*.log
+jflash.log
+*.bak
+*.prev
+*.prv
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+Thumbs.db
+.DS_Store
