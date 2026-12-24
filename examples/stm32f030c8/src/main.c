@@ -1,5 +1,12 @@
 #include "board_display.h"
 
+#ifndef FW_VERSION
+#define FW_VERSION "unknown"
+#endif
+
+/* Retained in the image for firmware version diagnostics. */
+const volatile char fw_version[] = FW_VERSION;
+
 /* Minimal application-level demonstration of the disp_mux API. */
 static void demo_draw(void) {
   /* Digits 0..2 are seven-segment digits: show "1", "2" and blank. */
@@ -18,6 +25,7 @@ static void demo_draw(void) {
 }
 
 int main(void) {
+  (void)fw_version[0];
   board_display_init();
   board_display_start();
   demo_draw();

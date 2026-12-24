@@ -152,3 +152,23 @@ or MCU, replace that file and call `disp_init()` plus bind your scan source
 to `disp_frame`. The core library in `../..` stays unchanged.
 
 See `../../README.md` for the frame format and API reference.
+
+## Versioning
+
+The example Makefile derives `FW_VERSION` from the library repository:
+
+```sh
+git describe --tags --dirty --always
+```
+
+and passes it to the compiler as `-DFW_VERSION="..."`. `src/main.c` keeps the
+string in the binary (`fw_version[]`); it falls back to `"unknown"` for builds
+that do not define the macro (for example Keil MDK).
+
+- Clean build at tag `v0.1.0`: `v0.1.0`
+- Modified tracked files: `v0.1.0-dirty`
+- Commits after the tag: `v0.1.0-1-g<short-hash>`
+- Explicit override: `make FW_VERSION=test-1`
+
+`main.o` is rebuilt on every `make` invocation to pick up a changed git
+description; other objects stay cached.

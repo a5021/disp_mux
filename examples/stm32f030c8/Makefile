@@ -1,6 +1,12 @@
 TARGET = project
 BUILD_DIR = build
 
+# Firmware version from git (tag + commits + hash + dirty); override with make FW_VERSION=...
+FW_VERSION ?= $(shell git describe --tags --dirty --always)
+ifeq ($(strip $(FW_VERSION)),)
+  FW_VERSION := unknown
+endif
+
 ifeq (0, 1)
   ifeq ($(MAKECMDGOALS), debug)
     BUILD_DIR = build-debug
@@ -32,6 +38,7 @@ HEX = $(CP) -O ihex
 BIN = $(CP) -O binary -S
 
 FLAG = $(MCU) $(DEF) $(INC) -Wall -Werror -Wextra -Wpedantic -fdata-sections -ffunction-sections
+FLAG += -DFW_VERSION=\"$(FW_VERSION)\"
 JLINK_FLAGS = -openprj./stm32f030c8.jflash -open$(BUILD_DIR)/$(TARGET).hex -auto -exit -jflashlog./jflash.log
 
 ifeq ($(OS), Windows_NT)
@@ -98,6 +105,11 @@ $(BUILD_DIR)/%.o: %.c Makefile | $(BUILD_DIR)
 
 $(BUILD_DIR)/%.o: %.s Makefile | $(BUILD_DIR)
 	$(AS) -c $(FLAG) $(OPT) $(EXT) -Wa,-a,-ad,-alms=$(BUILD_DIR)/$(notdir $(<:.c=.lst)) $< -o $@
+
+# Rebuild main.o on every make so FW_VERSION follows git describe.
+$(BUILD_DIR)/main.o: FORCE
+.PHONY: FORCE
+FORCE:
 
 $(BUILD_DIR)/$(TARGET).elf: $(OBJ) Makefile
 	$(CC) $(OBJ) $(LDFLAGS) $(OPT) $(EXT) -o $@
