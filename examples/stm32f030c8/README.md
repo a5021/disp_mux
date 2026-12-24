@@ -171,4 +171,9 @@ that do not define the macro (for example Keil MDK).
 - Explicit override: `make FW_VERSION=test-1`
 
 `main.o` is rebuilt on every `make` invocation to pick up a changed git
-description; other objects stay cached.
+description; other objects stay cached. Every build also prints the version
+to the terminal:
+
+```text
+Firmware version: v0.1.0
+```
