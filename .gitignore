@@ -3,6 +3,10 @@ build/
 examples/*/build/
 examples/*/build-*/
 
+# Host test binary
+tests/test_disp_mux
+tests/test_disp_mux.exe
+
 # Keil MDK generated output (keep Project.uvprojx tracked)
 examples/*/MDK-ARM/Objects/
 examples/*/MDK-ARM/Listings/

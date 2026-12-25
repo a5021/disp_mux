@@ -147,7 +147,30 @@ The API is also not safe for concurrent modification from multiple interrupt con
 - `inc/disp_mux.h` — public API, segment names, frame declaration.
 - `src/disp_mux.c` — portable frame implementation.
 - `examples/stm32f030c8/` — minimal buildable STM32F030C8 example with hardware port and TIM1/DMA/SPI setup.
-- `Makefile` — builds the example (`make`, `make clean`).
+- `tests/test_disp_mux.c` — host unit tests for the portable core.
+- `.github/workflows/ci.yml` — CI: host tests and cross-build of the example.
+- `Makefile` — builds the example (`make`), runs host tests (`make test`), cleans (`make clean`).
+- `LICENSE` — MIT license.
+- `CHANGELOG.md` — release history.
+
+Build outputs `examples/stm32f030c8/build/project.elf` / `.hex` / `.bin` are
+ignored by git.
+
+## Testing
+
+```sh
+make test       # host tests for disp_mux core
+make            # cross-build the STM32F030C8 example
+make clean
+```
+
+CI runs host tests on Ubuntu and cross-builds the example with
+`arm-none-eabi-gcc`, checking that the git-derived `FW_VERSION` string is
+present in `project.bin`.
+
+## License
+
+MIT — see `LICENSE`.
 
 ## Scope and limits
 

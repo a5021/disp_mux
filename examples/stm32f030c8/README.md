@@ -162,8 +162,11 @@ git describe --tags --dirty --always
 ```
 
 and passes it to the compiler as `-DFW_VERSION="..."`. `src/main.c` keeps the
-string in the binary (`fw_version[]`); it falls back to `"unknown"` for builds
-that do not define the macro (for example Keil MDK).
+string in the binary (`fw_version[]`) and falls back to `"unknown"` if the
+macro is not defined. The Keil project defines a release `FW_VERSION`
+(`v0.1.0`) in the C/C++ Define field for both targets; update it when
+tagging a release. The Makefile uses the exact git description.
+Open `README.md` at the repository root for tests and CI.
 
 - Clean build at tag `v0.1.0`: `v0.1.0`
 - Modified tracked files: `v0.1.0-dirty`
