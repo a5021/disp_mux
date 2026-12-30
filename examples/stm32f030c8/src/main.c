@@ -1,7 +1,7 @@
 #include "board_display.h"
 
 #ifndef FW_VERSION
-#define FW_VERSION "unknown"
+#include "fw_version.h"
 #endif
 
 /* Retained in the image for firmware version diagnostics. */

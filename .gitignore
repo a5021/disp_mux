@@ -1,7 +1,8 @@
 # Build output
 build/
 examples/*/build/
-examples/*/build-*/
+examples/*/build-*
+examples/*/inc/fw_version.h
 
 # Host test binary
 tests/test_disp_mux
@@ -11,6 +12,7 @@ tests/test_disp_mux.exe
 examples/*/MDK-ARM/Objects/
 examples/*/MDK-ARM/Listings/
 examples/*/MDK-ARM/RTE/
+examples/*/MDK-ARM/DebugConfig/
 *.uvguix.*
 *.uvoptx
 

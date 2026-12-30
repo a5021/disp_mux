@@ -70,9 +70,9 @@
             <nStopU2X>0</nStopU2X>
           </BeforeCompile>
           <BeforeMake>
-            <RunUserProg1>0</RunUserProg1>
+            <RunUserProg1>1</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name></UserProg1Name>
+            <UserProg1Name>..\gen_fw_version.cmd ..\inc\fw_version.h</UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
@@ -336,10 +336,10 @@
             <v6WtE>1</v6WtE>
             <v6Rtti>0</v6Rtti>
             <VariousControls>
-              <MiscControls>-Wpedantic -Wextra</MiscControls>
-              <Define>DEBUG FW_VERSION="v0.1.0"</Define>
+              <MiscControls>-Wpedantic -Wextra -Wno-invalid-utf8</MiscControls>
+              <Define>DEBUG USE_SWD=1 STM32F030x8</Define>
               <Undefine></Undefine>
-              <IncludePath>..\inc;..\..\..\inc</IncludePath>
+              <IncludePath>..\inc;..\inc\CMSIS;..\..\..\inc</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -399,17 +399,16 @@
               <FilePath>..\src\system_stm32f0xx.c</FilePath>
             </File>
             <File>
+              <FileName>startup_stm32f030x8.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>.\startup_stm32f030x8.s</FilePath>
+            </File>
+            <File>
               <FileName>disp_mux.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\src\disp_mux.c</FilePath>
             </File>
           </Files>
-        </Group>
-        <Group>
-          <GroupName>::CMSIS</GroupName>
-        </Group>
-        <Group>
-          <GroupName>::Device</GroupName>
         </Group>
       </Groups>
     </Target>
@@ -477,9 +476,9 @@
             <nStopU2X>0</nStopU2X>
           </BeforeCompile>
           <BeforeMake>
-            <RunUserProg1>0</RunUserProg1>
+            <RunUserProg1>1</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name></UserProg1Name>
+            <UserProg1Name>..\gen_fw_version.cmd ..\inc\fw_version.h</UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
@@ -720,7 +719,7 @@
           </ArmAdsMisc>
           <Cads>
             <interw>1</interw>
-            <Optim>6</Optim>
+            <Optim>4</Optim>
             <oTime>0</oTime>
             <SplitLS>0</SplitLS>
             <OneElfS>1</OneElfS>
@@ -743,10 +742,10 @@
             <v6WtE>1</v6WtE>
             <v6Rtti>0</v6Rtti>
             <VariousControls>
-              <MiscControls>-Wpedantic -Wextra</MiscControls>
-              <Define>NDEBUG FW_VERSION="v0.1.0"</Define>
+              <MiscControls>-Wpedantic -Wextra -Wno-invalid-utf8</MiscControls>
+              <Define>NDEBUG STM32F030x8</Define>
               <Undefine></Undefine>
-              <IncludePath>..\inc;..\..\..\inc</IncludePath>
+              <IncludePath>..\inc;..\inc\CMSIS;..\..\..\inc</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -806,17 +805,16 @@
               <FilePath>..\src\system_stm32f0xx.c</FilePath>
             </File>
             <File>
+              <FileName>startup_stm32f030x8.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>.\startup_stm32f030x8.s</FilePath>
+            </File>
+            <File>
               <FileName>disp_mux.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\src\disp_mux.c</FilePath>
             </File>
           </Files>
-        </Group>
-        <Group>
-          <GroupName>::CMSIS</GroupName>
-        </Group>
-        <Group>
-          <GroupName>::Device</GroupName>
         </Group>
       </Groups>
     </Target>
@@ -824,42 +822,8 @@
 
   <RTE>
     <apis/>
-    <components>
-      <component Cclass="CMSIS" Cgroup="CORE" Cvendor="ARM" Cversion="5.5.0" condition="ARMv6_7_8-M Device">
-        <package name="CMSIS" schemaVersion="1.3" url="http://www.keil.com/pack/" vendor="ARM" version="5.8.0"/>
-        <targetInfos>
-          <targetInfo name="Debug"/>
-          <targetInfo name="Release"/>
-        </targetInfos>
-      </component>
-      <component Cbundle="Standalone" Cclass="Device" Cgroup="Startup" Cvendor="Keil" Cversion="1.0.0" condition="STM32F0 CMSIS">
-        <package name="STM32F0xx_DFP" schemaVersion="1.6.0" url="http://www.keil.com/pack/" vendor="Keil" version="2.1.0"/>
-        <targetInfos>
-          <targetInfo name="Debug"/>
-          <targetInfo name="Release"/>
-        </targetInfos>
-      </component>
-    </components>
-    <files>
-      <file attr="config" category="source" condition="STM32F030x8 ARMCC" name="Drivers\CMSIS\Device\ST\STM32F0xx\Source\Templates\arm\startup_stm32f030x8.s" version="2.3.3">
-        <instance index="0">RTE\Device\STM32F030C8Tx\startup_stm32f030x8.s</instance>
-        <component Cbundle="Standalone" Cclass="Device" Cgroup="Startup" Cvendor="Keil" Cversion="1.0.0" condition="STM32F0 CMSIS"/>
-        <package name="STM32F0xx_DFP" schemaVersion="1.6.0" url="http://www.keil.com/pack/" vendor="Keil" version="2.1.0"/>
-        <targetInfos>
-          <targetInfo name="Debug"/>
-          <targetInfo name="Release"/>
-        </targetInfos>
-      </file>
-      <file attr="config" category="source" name="Drivers\CMSIS\Device\ST\STM32F0xx\Source\Templates\system_stm32f0xx.c" version="2.3.3">
-        <instance index="0">RTE\Device\STM32F030C8Tx\system_stm32f0xx.c</instance>
-        <component Cbundle="Standalone" Cclass="Device" Cgroup="Startup" Cvendor="Keil" Cversion="1.0.0" condition="STM32F0 CMSIS"/>
-        <package name="STM32F0xx_DFP" schemaVersion="1.6.0" url="http://www.keil.com/pack/" vendor="Keil" version="2.1.0"/>
-        <targetInfos>
-          <targetInfo name="Debug"/>
-          <targetInfo name="Release"/>
-        </targetInfos>
-      </file>
-    </files>
+    <components/>
+    <files/>
   </RTE>
 
   <LayerInfo>

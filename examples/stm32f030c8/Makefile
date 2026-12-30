@@ -1,18 +1,21 @@
 TARGET = project
-BUILD_DIR = build
+
+# Use a separate build directory and flags for `make debug` so objects
+# from release and debug builds are never mixed.
+ifeq ($(filter debug,$(MAKECMDGOALS)),debug)
+  BUILD_DIR = build-debug
+  OPT = -O0 -g3 -gdwarf-4
+  MODE_DEFS = -DUSE_SWD=1 -DDEBUG
+else
+  BUILD_DIR = build
+  OPT = -O3 -g0 -flto
+  MODE_DEFS = -DNDEBUG
+endif
 
 # Firmware version from git (tag + commits + hash + dirty); override with make FW_VERSION=...
 FW_VERSION ?= $(shell git describe --tags --dirty --always)
 ifeq ($(strip $(FW_VERSION)),)
   FW_VERSION := unknown
-endif
-
-ifeq (0, 1)
-  ifeq ($(MAKECMDGOALS), debug)
-    BUILD_DIR = build-debug
-  else
-    BUILD_DIR = build-release
-  endif
 endif
 
 SRC = src/main.c src/board_display.c ../../src/disp_mux.c src/system_stm32f0xx.c
@@ -21,7 +24,6 @@ LDS = STM32F030C8Tx_FLASH.ld
 MCU = -mcpu=cortex-m0 -mthumb
 DEF = -DSTM32F030x8
 INC = -Iinc -Iinc/CMSIS -I../../inc
-OPT = -O3 -g0 -flto
 
 ifdef GCC_PATH
   TOOLCHAIN = $(GCC_PATH)/arm-none-eabi-
@@ -37,54 +39,18 @@ SZ = $(TOOLCHAIN)size
 HEX = $(CP) -O ihex
 BIN = $(CP) -O binary -S
 
-FLAG = $(MCU) $(DEF) $(INC) -Wall -Werror -Wextra -Wpedantic -fdata-sections -ffunction-sections
+FLAG = $(MCU) $(DEF) $(INC) -Wall -Werror -Wextra -Wpedantic -fdata-sections -ffunction-sections $(MODE_DEFS)
 FLAG += -DFW_VERSION=\"$(FW_VERSION)\"
 JLINK_FLAGS = -openprj./stm32f030c8.jflash -open$(BUILD_DIR)/$(TARGET).hex -auto -exit -jflashlog./jflash.log
 
 ifeq ($(OS), Windows_NT)
-
-    FLAG += -D WIN32
-    ifeq ($(PROCESSOR_ARCHITEW6432), AMD64)
-        FLAG += -D AMD64
-    else
-        ifeq ($(PROCESSOR_ARCHITECTURE), AMD64)
-            FLAG += -D AMD64
-        endif
-        ifeq ($(PROCESSOR_ARCHITECTURE), x86)
-            FLAG += -D IA32
-        endif
-    endif
-
     STLINK = ST-LINK_CLI.exe
     STLINK_FLAGS = -c UR -V -P $(BUILD_DIR)/$(TARGET).hex -HardRst -Run
-
     JLINK = JFlash.exe
-
 else
-
-    UNAME_S := $(shell uname -s)
-    ifeq ($(UNAME_S), Linux)
-        FLAG += -D LINUX
-    endif
-    ifeq ($(UNAME_S), Darwin)
-        FLAG += -D OSX
-    endif
-    UNAME_P := $(shell uname -p)
-    ifeq ($(UNAME_P), x86_64)
-        FLAG += -D AMD64
-    endif
-    ifneq ($(filter %86, $(UNAME_P)),)
-        FLAG += -D IA32
-    endif
-    ifneq ($(filter arm%, $(UNAME_P)),)
-        FLAG += -D ARM
-    endif
-
     STLINK = st-flash
     STLINK_FLAGS = --reset --format ihex write $(BUILD_DIR)/$(TARGET).hex
-
     JLINK = JFlashExe
-
 endif
 
 FLAG += -MMD -MP -MF $(@:%.o=%.d)
@@ -128,8 +94,6 @@ $(BUILD_DIR)/%.bin: $(BUILD_DIR)/%.elf | $(BUILD_DIR)
 $(BUILD_DIR):
 	mkdir $@
 
-debug: OPT = -Og -g3 -gdwarf
-debug: FLAG += -DUSE_SWD=1 -DDEBUG
 debug: all
 
 # Display compiler version information.
@@ -145,7 +109,7 @@ jprogram: $(BUILD_DIR)/$(TARGET).hex
 	$(JLINK) $(JLINK_FLAGS)
 
 clean:
-	rm -fR $(BUILD_DIR)
+	rm -fR build build-debug
 
 -include $(wildcard $(BUILD_DIR)/*.d)
 

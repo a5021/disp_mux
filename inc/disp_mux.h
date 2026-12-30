@@ -41,7 +41,9 @@ void disp_init(const uint16_t slot_select[DISP_MUX_SLOTS]);
 /* Set all slot halfwords to zero. */
 void disp_clear(void);
 
-/* Write a segment/data mask to a slot, preserving its select/control bits.
+/* Write a segment/data mask to the low byte of a slot and replace the high
+ * byte with the select/control bits configured in disp_init(). Other bits
+ * previously written to this slot are discarded.
  * This is the normal call for digits 0..2 and for a digit-like slot 3. */
 void disp_set_digit(uint8_t slot, uint8_t mask);
 

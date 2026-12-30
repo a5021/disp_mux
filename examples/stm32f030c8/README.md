@@ -23,7 +23,9 @@ done continuously by TIM1, DMA1 channel 5 and SPI1.
 - `src/main.c` — minimal `main()` and `disp_*` usage example.
 - `inc/stm32f030x8.h`, `inc/stm32f0xx.h`, `inc/CMSIS/`, `inc/system_stm32f0xx.h`
   — device headers.
-- `src/startup_stm32f030x8.s`, `src/system_stm32f0xx.c` — startup and clock setup.
+- `src/startup_stm32f030x8.s`, `src/system_stm32f0xx.c` — GCC startup and clock setup.
+- `MDK-ARM/startup_stm32f030x8.s` — Keil (ARM syntax) startup for the same device.
+- `gen_fw_version.cmd` — Keil pre-build script generating `inc/fw_version.h` from git.
 - `Makefile`, `MDK-ARM/Project.uvprojx`, linker script, J-Flash project.
 
 ## Build
@@ -33,8 +35,19 @@ make
 ```
 
 Produces `build/project.elf`, `build/project.hex`, `build/project.bin` using
-`arm-none-eabi-gcc` (`-Wall -Werror -Wextra -Wpedantic -O3 -flto`).
-`make debug` builds debug variant, `make clean` removes build output.
+`arm-none-eabi-gcc` (`-Wall -Werror -Wextra -Wpedantic -O3 -flto -DNDEBUG`).
+`make debug` builds a debug variant in `build-debug/` with separate object files
+(`-O0 -g3 -gdwarf-4 -DDEBUG -DUSE_SWD=1`); `make clean` removes `build/` and
+`build-debug/`.
+
+Keil MDK target `MDK-ARM/Project.uvprojx` uses the same sources and options
+(ARM Compiler 6, `-O3 -flto -DNDEBUG` for Release, `-O0 -gdwarf-4 -DDEBUG
+-DUSE_SWD=1` for Debug, `-Wall -Werror -Wextra -Wpedantic`
+plus `-Wno-invalid-utf8` for the legacy ST headers) and builds
+`Objects/Project.axf` and `Objects/Project.hex`. It uses local startup, system
+and CMSIS headers, so no RTE components are required; the device pack
+`Keil.STM32F0xx_DFP` must be installed. The Keil pre-build command runs
+`gen_fw_version.cmd` and passes the same `git describe` version as the Makefile.
 
 ## MCU connections
 
@@ -161,11 +174,12 @@ The example Makefile derives `FW_VERSION` from the library repository:
 git describe --tags --dirty --always
 ```
 
-and passes it to the compiler as `-DFW_VERSION="..."`. `src/main.c` keeps the
-string in the binary (`fw_version[]`) and falls back to `"unknown"` if the
-macro is not defined. The Keil project defines a release `FW_VERSION`
-(`v0.1.0`) in the C/C++ Define field for both targets; update it when
-tagging a release. The Makefile uses the exact git description.
+and passes it to the compiler as `-DFW_VERSION="..."`. The Keil project runs
+`gen_fw_version.cmd ..\inc\fw_version.h` as a pre-build step, generating the
+ignored header `inc/fw_version.h` with the same `git describe` string; `src/main.c`
+includes that header when `FW_VERSION` is not defined by the compiler.
+Both toolchains therefore report the same version. The string is kept in the
+binary as `fw_version[]`; if git is unavailable it falls back to `"unknown"`.
 Open `README.md` at the repository root for tests and CI.
 
 - Clean build at tag `v0.1.0`: `v0.1.0`

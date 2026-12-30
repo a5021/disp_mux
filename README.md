@@ -31,7 +31,7 @@ The CPU does not scan the display. It only updates `disp_frame[]`; the timer/DMA
 | 0..7 (low byte) | segment mask or 8 data/control lines |
 | 8..15 (high byte) | digit select or auxiliary control lines |
 
-The buffer is stored little-endian, so the low byte lives at the lower address. This matches the 16-bit DMA transfer word used by the reference hardware.
+Each slot is a single 16-bit halfword. The reference hardware copies the halfword to the SPI data register with a 16-bit DMA transfer and the LED driver shifts it in MSB-first; byte order in memory does not affect that transfer.
 
 ### Slots 0..2: seven-segment digits
 
@@ -79,7 +79,7 @@ void disp_clear_bits(uint8_t slot, uint16_t bits);
 
 - `disp_init()` copies the board's select/control table for all slots and clears the frame. Call it before starting hardware scanning.
 - `disp_clear()` zeroes all four slot halfwords.
-- `disp_set_digit()` writes a segment/data mask into the low byte and ORs the configured select bits into the high byte. It writes a complete 16-bit halfword.
+- `disp_set_digit()` writes a segment/data mask into the low byte and the configured select bits into the high byte. It replaces the complete 16-bit halfword, discarding other high-byte bits previously written to that slot.
 - `disp_write_slot()` / `disp_read_slot()` read or write a raw 16-bit slot value.
 - `disp_set_bits()` / `disp_clear_bits()` modify selected bits in a slot while preserving the rest.
 
@@ -146,7 +146,7 @@ The API is also not safe for concurrent modification from multiple interrupt con
 
 - `inc/disp_mux.h` — public API, segment names, frame declaration.
 - `src/disp_mux.c` — portable frame implementation.
-- `examples/stm32f030c8/` — minimal buildable STM32F030C8 example with hardware port and TIM1/DMA/SPI setup.
+- `examples/stm32f030c8/` — minimal buildable STM32F030C8 example with hardware port and TIM1/DMA/SPI setup. Builds with the Makefile (`arm-none-eabi-gcc`) or the Keil MDK project `MDK-ARM/Project.uvprojx` (ARM Compiler 6) from the same sources; both derive `FW_VERSION` from `git describe --tags --dirty --always`.
 - `tests/test_disp_mux.c` — host unit tests for the portable core.
 - `.github/workflows/ci.yml` — CI: host tests and cross-build of the example.
 - `Makefile` — builds the example (`make`), runs host tests (`make test`), cleans (`make clean`).

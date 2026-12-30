@@ -6,7 +6,7 @@ static const uint16_t slot_select[DISP_MUX_SLOTS] = {
   0x0200u,
   0x0400u,
   0x0800u,
-  0x1000u
+  BOARD_DISPLAY_SLOT_SELECT_3
 };
 
 static void display_gpio_init(void) {
