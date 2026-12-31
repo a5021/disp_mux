@@ -7,6 +7,8 @@ examples/*/inc/fw_version.h
 # Host test binary
 tests/test_disp_mux
 tests/test_disp_mux.exe
+tests/test_board_display
+tests/test_board_display.exe
 
 # Keil MDK generated output (keep Project.uvprojx tracked)
 examples/*/MDK-ARM/Objects/

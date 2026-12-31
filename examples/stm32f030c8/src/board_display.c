@@ -47,16 +47,22 @@ static uint16_t display_spi_xfer(uint16_t value) {
   return (uint16_t)SPI1->DR;
 }
 
+typedef uint16_t (*display_xfer_fn)(uint16_t);
+
 /* SDO carries the old shift-register contents, so each received word must
  * equal the previous transmitted word. Leaves the register cleared. */
-static int display_selftest(void) {
+static int display_selftest_run(display_xfer_fn xfer) {
   int ok = 1;
 
-  (void)display_spi_xfer(0x0000u);
-  if (display_spi_xfer(0xA55Au) != 0x0000u) ok = 0;
-  if (display_spi_xfer(0x5AA5u) != 0xA55Au) ok = 0;
-  if (display_spi_xfer(0x0000u) != 0x5AA5u) ok = 0;
+  (void)xfer(0x0000u);
+  if (xfer(0xA55Au) != 0x0000u) ok = 0;
+  if (xfer(0x5AA5u) != 0xA55Au) ok = 0;
+  if (xfer(0x0000u) != 0x5AA5u) ok = 0;
   return ok ? 0 : -1;
+}
+
+static int display_selftest(void) {
+  return display_selftest_run(display_spi_xfer);
 }
 
 static void display_dma_init(void) {
