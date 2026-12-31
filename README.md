@@ -119,7 +119,7 @@ void display_example(void) {
 
 The library only owns `disp_frame[]`. A working display needs a hardware backend:
 
-1. Connect a 16-bit constant-current LED sink driver to the segment/data and select lines. Suitable parts include **MBI5026**, **TB62726**, **STP16CP05** and **TLC5926** (all have a 16-bit serial shift register, latch, output enable and constant-current sink outputs; check pinout and control polarity in the selected datasheet). Bit = 1 turns the corresponding sink output on.
+1. Connect a 16-bit constant-current LED sink driver to the segment/data and select lines. Suitable parts include **MBI5026**, **TB62726**, **STP16CP05**, **STP16DP05** and **TLC5926** (all have a 16-bit serial shift register, latch, output enable and constant-current sink outputs; check pinout and control polarity in the selected datasheet). Bit = 1 turns the corresponding sink output on.
 2. Configure a timer to generate a periodic update request.
 3. Configure DMA in circular mode to copy 4 halfwords from `disp_frame` to the serial peripheral, one halfword per timer update.
 4. Point the DMA memory address register at `disp_frame`.
@@ -180,4 +180,4 @@ MIT — see `LICENSE`.
 - Slots 0..2 are intended for seven-segment digits; slot 3 is generic.
 - No hardware initialization, timing configuration, or board definitions are included.
 - No dynamic memory allocation; all storage is static.
-- The board must supply the 16-bit LED sink driver interface (MBI5026/TB62726/STP16CP05/TLC5926 or equivalent) and periodic DMA/timer refresh.
+- The board must supply the 16-bit LED sink driver interface (MBI5026/TB62726/STP16CP05/STP16DP05/TLC5926 or equivalent) and periodic DMA/timer refresh.

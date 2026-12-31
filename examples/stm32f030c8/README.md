@@ -5,11 +5,13 @@ It demonstrates how to connect the library frame buffer to STM32F030 scan
 hardware without carrying the full panel application.
 
 The display interface is a **16-bit constant-current LED sink driver**:
-MBI5026, TB62726, STP16CP05 or TLC5926 (or an equivalent part). These chips
-combine a 16-bit serial shift register, latch, output enable and 16
+MBI5026, TB62726, STP16CP05, STP16DP05 or TLC5926 (or an equivalent part). These
+chips combine a 16-bit serial shift register, latch, output enable and 16
 constant-current sink outputs; LED current is set by one external resistor on
 the `R-EXT`/`REXT` pin, not by resistors in every segment line. Logic `1` in a
 frame bit turns the corresponding sink output ON (pulls the load to GND).
+The STP16DP05 is pin-compatible with the STP16CP05 and adds an output
+error-detection mode; the scan sequence here does not enter that mode.
 
 The example shows the static picture `12` on digits 0 and 1 and drives the
 generic slot 3 as eight LEDs plus auxiliary control bits. The scan itself is
@@ -60,14 +62,16 @@ mapping used by this example is:
 | PA7 | SPI1_MOSI (AF0) | SDI / SIN | serial data input |
 | PA8 | TIM1_CH1 (AF2) | LATCH / LE / LAT | latch strobe |
 | PA11 | TIM1_CH4 (AF2) | OE# / BLANK | output enable (active low) |
-| PA6 | SPI1_MISO (AF0) | — | not connected |
+| PA6 | SPI1_MISO (AF0) | SDO | driver serial data out (unused) |
 
-SPI1 is a 16-bit master, mode 0, MSB first, 4 MHz (PCLK/2 at 8 MHz HSI). The
+SPI1 is a 16-bit master, mode 0, MSB first, 4 MHz (PCLK/2 at 8 MHz HSI). PA5,
+PA7, PA8 and PA11 use medium GPIO speed (`OSPEEDR = 01`, up to 10 MHz). The
 16 bits of one slot word go to the driver's 16-bit shift register, then
 LATCH transfers them to the output latch. `OE#` is held high during reset
-(recommended external pull-up) so outputs stay off until firmware takes
-control; during scanning PA11 generates a short high blanking pulse around
-each latch edge.
+(STP16DP05 has an internal 300 kΩ pull-up; add an external pull-up for drivers
+without one) so outputs stay off until firmware takes control; the STP16DP05
+LE input has an internal 200 kΩ pull-down. During scanning PA11 generates a
+short high blanking pulse around each latch edge.
 
 ## Driver outputs
 
@@ -85,7 +89,7 @@ The frame word is little-endian halfword; for the usual driver input order
 | bit 13..15 (`0x2000..0x8000`) | OUT13..OUT15 | free/raw control lines |
 
 Check the exact shift order and package pinout for the chosen part
-(MBI5026/TB62726/STP16CP05/TLC5926). All four families are 16-channel
+(MBI5026/TB62726/STP16CP05/STP16DP05/TLC5926). These are 16-channel
 constant-current sinks with serial input, clock, latch and output enable; pin
 numbers, latch edge and output numbering vary, so follow the specific
 datasheet.
@@ -131,7 +135,8 @@ remain active-high ones for the sink outputs.
 1. Enables GPIOA, DMA1, SPI1 and TIM1 clocks (HSI 8 MHz default).
 2. Calls `disp_init(slot_select)` with slot selects
    `0x0200`, `0x0400`, `0x0800`, `0x1000`.
-3. Configures PA5/PA7 as SPI1 SCK/MOSI, PA8/PA11 as TIM1 CH1/CH4, SPI1 as
+3. Configures PA5/PA7 as SPI1 SCK/MOSI, PA8/PA11 as TIM1 CH1/CH4 (medium
+   GPIO speed), SPI1 as
    16-bit master at 4 MHz, DMA1 channel 5 circular (4 halfwords from
    `disp_frame` to `SPI1->DR`), and TIM1 center-aligned PWM:
    - `ARR = 9999`: 2.5 ms period;
@@ -149,12 +154,13 @@ never scans slots. Four 2.5 ms slots make a 10 ms frame (100 Hz).
   (check VIH against 3.3 V STM32 outputs if using a 5 V part); put 100 nF
   decoupling at the driver.
 - Fit the current-setting resistor on `R-EXT`/`REXT` according to the driver
-  datasheet. Do not fit per-segment ballast resistors unless required by the
-  display module.
-- `OE#` should have a pull-up to keep the display blank while MCU pins are
-  high-impedance; LATCH should have a pull-down to avoid accidental latches
-  during reset. Add pull-downs on SCLK/SDI if the driver input structure
-  requires them.
+  datasheet (for STP16DP05, 1 kΩ sets about 20 mA per output). Do not fit
+  per-segment ballast resistors unless required by the display module.
+- `OE#` should be held high while MCU pins are high-impedance and LATCH low.
+  STP16DP05 has an internal 300 kΩ pull-up on OE# (pin 21) and 200 kΩ
+  pull-down on LE (pin 4), so external resistors are optional for it. For
+  other driver parts, add an external pull-up on OE# and pull-down on LATCH;
+  add pull-downs on SCLK/SDI if the driver input structure requires them.
 - Digit common switches carry the sum of all active segment currents; use
   transistors/MOSFETS sized for that current, not the driver output directly.
 
