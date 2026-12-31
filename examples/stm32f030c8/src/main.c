@@ -33,9 +33,10 @@ static void demo_draw(void) {
 
 int main(void) {
   (void)fw_version[0];
-  board_display_init();
-  board_display_start();
-  demo_draw();
+  if (board_display_init() == 0) {
+    board_display_start();
+    demo_draw();
+  }
 
   for (;;) {
   }

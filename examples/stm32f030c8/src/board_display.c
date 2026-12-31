@@ -37,6 +37,28 @@ static void display_spi_init(void) {
   SPI1->CR1 = SPI_CR1_MSTR | SPI_CR1_SPE | SPI_CR1_SSI | SPI_CR1_SSM;
 }
 
+/* Full-duplex 16-bit SPI transfer for the power-on self-test. */
+static uint16_t display_spi_xfer(uint16_t value) {
+  while ((SPI1->SR & SPI_SR_TXE) == 0u) {
+  }
+  SPI1->DR = value;
+  while ((SPI1->SR & SPI_SR_RXNE) == 0u) {
+  }
+  return (uint16_t)SPI1->DR;
+}
+
+/* SDO carries the old shift-register contents, so each received word must
+ * equal the previous transmitted word. Leaves the register cleared. */
+static int display_selftest(void) {
+  int ok = 1;
+
+  (void)display_spi_xfer(0x0000u);
+  if (display_spi_xfer(0xA55Au) != 0x0000u) ok = 0;
+  if (display_spi_xfer(0x5AA5u) != 0xA55Au) ok = 0;
+  if (display_spi_xfer(0x0000u) != 0x5AA5u) ok = 0;
+  return ok ? 0 : -1;
+}
+
 static void display_dma_init(void) {
   DMA1_Channel5->CNDTR = DISP_MUX_SLOTS;
   DMA1_Channel5->CPAR = (uint32_t)(uintptr_t)&SPI1->DR;
@@ -60,15 +82,17 @@ static void display_tim_init(void) {
   TIM1->BDTR = TIM_BDTR_MOE;
 }
 
-void board_display_init(void) {
+int board_display_init(void) {
   RCC->AHBENR |= RCC_AHBENR_DMAEN | RCC_AHBENR_GPIOAEN;
   RCC->APB2ENR |= RCC_APB2ENR_TIM1EN | RCC_APB2ENR_SPI1EN;
 
   disp_init(slot_select);
   display_gpio_init();
   display_spi_init();
+  if (display_selftest() != 0) return -1;
   display_dma_init();
   display_tim_init();
+  return 0;
 }
 
 void board_display_start(void) {

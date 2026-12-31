@@ -62,7 +62,7 @@ mapping used by this example is:
 | PA7 | SPI1_MOSI (AF0) | SDI / SIN | serial data input |
 | PA8 | TIM1_CH1 (AF2) | LATCH / LE / LAT | latch strobe |
 | PA11 | TIM1_CH4 (AF2) | OE# / BLANK | output enable (active low) |
-| PA6 | SPI1_MISO (AF0) | SDO | driver serial data out (unused) |
+| PA6 | SPI1_MISO (AF0) | SDO | driver serial data out (self-test) |
 
 SPI1 is a 16-bit master, mode 0, MSB first, 4 MHz (PCLK/2 at 8 MHz HSI). PA5,
 PA7, PA8 and PA11 use medium GPIO speed (`OSPEEDR = 01`, up to 10 MHz). The
@@ -128,6 +128,23 @@ remain active-high ones for the sink outputs.
   signals are time-qualified for 2.5 ms out of 10 ms; they are not static DC
   outputs.
 
+## Power-on self-test
+
+`board_display_init()` runs a loopback over the driver's shift register before
+enabling TIM1 outputs (LE is held low by its internal pull-down, OE# high by its
+internal pull-up):
+
+- shifts out the unknown power-on contents with `0x0000`;
+- shifts `0xA55A`, `0x5AA5`, `0x0000` and reads SDO through `PA6`;
+- each received word must equal the previous transmitted word (16-bit shift
+  register latency);
+- returns `0` on success, `-1` on mismatch. On failure `main()` does not start
+  the scan, so the display stays blank.
+
+This checks the MCU SPI, SDO wiring and the 16-bit shift register. It does not
+test LED outputs, driver outputs or MOSFET switches; the STP16DP05 output
+error-detection mode is not used by this example.
+
 ## How the connection works in software
 
 `board_display_init()` runs with the scan stopped:
@@ -136,13 +153,14 @@ remain active-high ones for the sink outputs.
 2. Calls `disp_init(slot_select)` with slot selects
    `0x0200`, `0x0400`, `0x0800`, `0x1000`.
 3. Configures PA5/PA7 as SPI1 SCK/MOSI, PA8/PA11 as TIM1 CH1/CH4 (medium
-   GPIO speed), SPI1 as
-   16-bit master at 4 MHz, DMA1 channel 5 circular (4 halfwords from
-   `disp_frame` to `SPI1->DR`), and TIM1 center-aligned PWM:
+   GPIO speed), SPI1 as a 16-bit master at 4 MHz, and runs the shift-register
+   self-test through SDO/PA6. It returns early on failure.
+4. Configures DMA1 channel 5 circular (4 halfwords from `disp_frame` to
+   `SPI1->DR`) and TIM1 center-aligned PWM:
    - `ARR = 9999`: 2.5 ms period;
    - `RCR = 1`: update/DMA every 2.5 ms;
    - `CCR1 = 1` (`LATCH`), `CCR4 = 180` (`OUT_E` blanking).
-4. `board_display_start()` sets `TIM1->CR1 = CEN | CMS0` and the hardware
+5. `board_display_start()` sets `TIM1->CR1 = CEN | CMS0` and the hardware
    refreshes the four slots continuously.
 
 The application changes `disp_frame` only through the `disp_*` API; the CPU

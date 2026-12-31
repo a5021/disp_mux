@@ -11,9 +11,10 @@ extern "C" {
 #define BOARD_DISPLAY_SLOT_SELECT_3 0x1000u
 #define BOARD_DISPLAY_AUX_LED_WAIT  0x0100u
 
-/* Configure display hardware and bind DMA channel 5 to disp_frame.
- * The scan timer is not started yet. */
-void board_display_init(void);
+/* Configure display hardware, run the shift-register SDO loopback self-test
+ * and bind DMA channel 5 to disp_frame. Returns 0 on success, -1 if the
+ * self-test failed (TIM1 outputs stay disabled). The scan timer is not started. */
+int board_display_init(void);
 
 /* Start TIM1 scanning. Call after board_display_init() and disp_* updates. */
 void board_display_start(void);
