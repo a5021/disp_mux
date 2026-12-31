@@ -7,6 +7,13 @@
 /* Retained in the image for firmware version diagnostics. */
 const volatile char fw_version[] = FW_VERSION;
 
+/* No crti.o is linked for the GCC build (-nostartfiles);
+ * __libc_init_array calls this hook. */
+#if !defined(__ARMCC_VERSION)
+void _init(void) {
+}
+#endif
+
 /* Minimal application-level demonstration of the disp_mux API. */
 static void demo_draw(void) {
   /* Digits 0..2 are seven-segment digits: show "1", "2" and blank. */
