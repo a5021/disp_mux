@@ -77,11 +77,13 @@ void disp_set_bits(uint8_t slot, uint16_t bits);
 void disp_clear_bits(uint8_t slot, uint16_t bits);
 ```
 
-- `disp_init()` copies the board's select/control table for all slots and clears the frame. Call it before starting hardware scanning.
-- `disp_clear()` zeroes all four slot halfwords.
-- `disp_set_digit()` writes a segment/data mask into the low byte and the configured select bits into the high byte. It replaces the complete 16-bit halfword, discarding other high-byte bits previously written to that slot.
+- `disp_init()` loads the high-byte select/control bits for all slots into `disp_frame` and clears the low bytes. Call it before starting hardware scanning.
+- `disp_clear()` clears the low byte of every slot, turning segments/data off while preserving the high-byte select/control bits. Use `disp_write_slot(slot, 0)` to turn a whole slot off.
+- `disp_set_digit()` replaces the low byte of a slot with a segment/data mask, preserving the current high-byte select/control bits.
 - `disp_write_slot()` / `disp_read_slot()` read or write a raw 16-bit slot value.
 - `disp_set_bits()` / `disp_clear_bits()` modify selected bits in a slot while preserving the rest.
+
+`disp_frame[]` is the single source of display state; there is no separate select table. High-byte bits written by the raw helpers are therefore kept by later `disp_set_digit()` and `disp_clear()` calls.
 
 All slot-indexed calls ignore out-of-range slot numbers.
 

@@ -31,19 +31,21 @@ extern "C" {
 #define DISP_SEG_ALL     (DISP_SEG_A | DISP_SEG_B | DISP_SEG_C | DISP_SEG_D | \
                           DISP_SEG_E | DISP_SEG_F | DISP_SEG_G | DISP_SEG_DP)
 
-/* Frame buffer read by DMA. The low byte of each slot is at the lower address. */
+/* Frame buffer read by DMA. It holds the complete display state; there is no
+ * shadow select table. The low byte of each slot is at the lower address. */
 extern volatile uint16_t disp_frame[DISP_MUX_SLOTS];
 
-/* Initialize the select table for each slot and clear the frame.
- * slot_select[slot] contains the slot's high-byte select/control bits. */
+/* Load the high-byte select/control bits for each slot into disp_frame and
+ * clear all low bytes. slot_select[slot] contains only high-byte bits. */
 void disp_init(const uint16_t slot_select[DISP_MUX_SLOTS]);
 
-/* Set all slot halfwords to zero. */
+/* Clear the low byte of every slot, turning segments/data off while
+ * preserving the high-byte select/control bits. Use disp_write_slot(slot, 0)
+ * to turn a whole slot off. */
 void disp_clear(void);
 
-/* Write a segment/data mask to the low byte of a slot and replace the high
- * byte with the select/control bits configured in disp_init(). Other bits
- * previously written to this slot are discarded.
+/* Replace the low byte of a slot with a segment/data mask, preserving the
+ * current high-byte select/control bits.
  * This is the normal call for digits 0..2 and for a digit-like slot 3. */
 void disp_set_digit(uint8_t slot, uint8_t mask);
 

@@ -17,27 +17,40 @@ static void test_constants(void) {
 }
 
 static void test_init_and_clear(void) {
+  static const uint16_t dirty_select[DISP_MUX_SLOTS] = {
+    0x12FFu, 0x34FFu, 0x56FFu, 0x78FFu
+  };
+
   for (unsigned i = 0; i < DISP_MUX_SLOTS; i++) {
     disp_frame[i] = 0xAAAAu;
   }
 
   disp_init(test_select);
   for (unsigned i = 0; i < DISP_MUX_SLOTS; i++) {
-    assert(disp_frame[i] == 0u);
+    assert(disp_frame[i] == test_select[i]);
   }
 
+  /* Only the high byte of the select table is used. */
+  disp_init(dirty_select);
+  assert(disp_frame[0] == 0x1200u);
+  assert(disp_frame[1] == 0x3400u);
+  assert(disp_frame[2] == 0x5600u);
+  assert(disp_frame[3] == 0x7800u);
+
+  /* clear() drops segment/data bits but keeps the current select bits. */
   disp_frame[0] = 0x1234u;
   disp_frame[1] = 0x5678u;
   disp_frame[2] = 0x9ABCu;
   disp_frame[3] = 0xDEF0u;
   disp_clear();
-  for (unsigned i = 0; i < DISP_MUX_SLOTS; i++) {
-    assert(disp_frame[i] == 0u);
-  }
+  assert(disp_frame[0] == 0x1200u);
+  assert(disp_frame[1] == 0x5600u);
+  assert(disp_frame[2] == 0x9A00u);
+  assert(disp_frame[3] == 0xDE00u);
 }
 
 static void test_set_digit(void) {
-  disp_clear();
+  disp_init(test_select);
 
   disp_set_digit(0u, (uint8_t)(DISP_SEG_A | DISP_SEG_B));
   assert(disp_frame[0] == (uint16_t)(0x0200u | 0x0003u));
@@ -48,12 +61,19 @@ static void test_set_digit(void) {
   disp_set_digit(2u, 0u);
   assert(disp_frame[2] == 0x0800u);
 
-  /* Slot 3 is generic: select bits come from slot_select[3]. */
+  /* Slot 3 is generic: select bits come from disp_init(). */
   disp_set_digit(3u, (uint8_t)(DISP_SEG_G | DISP_SEG_DP));
   assert(disp_frame[3] == (uint16_t)(0x1000u | 0x0080u | 0x0040u));
+
+  /* High-byte bits written by raw helpers survive disp_set_digit(). */
+  disp_set_bits(3u, 0x0100u);
+  disp_set_digit(3u, (uint8_t)DISP_SEG_G);
+  assert(disp_frame[3] == (uint16_t)(0x1100u | 0x0040u));
 }
 
 static void test_raw_access(void) {
+  disp_init(test_select);
+
   disp_write_slot(2u, 0x1234u);
   assert(disp_read_slot(2u) == 0x1234u);
   assert(disp_frame[2] == 0x1234u);
@@ -74,7 +94,7 @@ static void test_raw_access(void) {
 }
 
 static void test_out_of_range(void) {
-  disp_clear();
+  disp_init(test_select);
 
   disp_set_digit((uint8_t)DISP_MUX_SLOTS, 0xFFu);
   disp_write_slot((uint8_t)DISP_MUX_SLOTS, 0xFFFFu);
@@ -83,7 +103,7 @@ static void test_out_of_range(void) {
   assert(disp_read_slot((uint8_t)DISP_MUX_SLOTS) == 0u);
 
   for (unsigned i = 0; i < DISP_MUX_SLOTS; i++) {
-    assert(disp_frame[i] == 0u);
+    assert(disp_frame[i] == test_select[i]);
   }
 }
 
