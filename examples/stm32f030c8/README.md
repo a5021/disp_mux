@@ -75,8 +75,8 @@ short high blanking pulse around each latch edge.
 
 ## Driver outputs
 
-The frame word is little-endian halfword; for the usual driver input order
-(the last bit shifted in reaches OUT0):
+Each frame word is a 16-bit halfword shifted MSB-first; for the usual driver
+input order (the last bit shifted in reaches OUT0):
 
 | Raw frame bits | Driver outputs | Load |
 |---|---|---|

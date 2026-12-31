@@ -148,7 +148,7 @@ The API is also not safe for concurrent modification from multiple interrupt con
 
 - `inc/disp_mux.h` — public API, segment names, frame declaration.
 - `src/disp_mux.c` — portable frame implementation.
-- `examples/stm32f030c8/` — minimal buildable STM32F030C8 example with hardware port and TIM1/DMA/SPI setup. Builds with the Makefile (`arm-none-eabi-gcc`) or the Keil MDK project `MDK-ARM/Project.uvprojx` (ARM Compiler 6) from the same sources; both derive `FW_VERSION` from `git describe --tags --dirty --always`.
+- `examples/stm32f030c8/` - minimal buildable STM32F030C8 example with hardware port and TIM1/DMA/SPI setup. Builds with the Makefile (`arm-none-eabi-gcc`) or the Keil MDK project `MDK-ARM/Project.uvprojx` (ARM Compiler 6) from the same C sources (each toolchain uses its own startup assembly); both derive `FW_VERSION` from `git describe --tags --dirty --always`.
 - `tests/test_disp_mux.c` — host unit tests for the portable core.
 - `tests/test_board_display.c` — host tests for the example board port and power-on self-test (mocked STM32 registers).
 - `.github/workflows/ci.yml` — CI: host tests and cross-build of the example.

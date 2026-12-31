@@ -1,7 +1,7 @@
 #include "board_display.h"
 #include "stm32f0xx.h"
 
-/* High-byte slot selects for this board: digits 1..3 and the auxiliary slot. */
+/* High-byte slot selects for this board: digits 0..2 and the slot 3 LED bank. */
 static const uint16_t slot_select[DISP_MUX_SLOTS] = {
   0x0200u,
   0x0400u,
