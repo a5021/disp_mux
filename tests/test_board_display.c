@@ -1,7 +1,7 @@
-#include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
 
+#include "check.h"
 #include "stm32f0xx.h"
 
 RCC_TypeDef mock_rcc;
@@ -31,9 +31,9 @@ static void test_selftest_passes(void) {
   xfer_calls = 0;
   last_tx = 0xFFFFu;
 
-  assert(display_selftest_run(loopback_xfer) == 0);
-  assert(xfer_calls == 4u);
-  assert(last_tx == 0x0000u);
+  CHECK(display_selftest_run(loopback_xfer) == 0);
+  CHECK(xfer_calls == 4u);
+  CHECK(last_tx == 0x0000u);
 }
 
 static void test_selftest_detects_mismatch(void) {
@@ -41,8 +41,8 @@ static void test_selftest_detects_mismatch(void) {
   loop_xor = 0x0001u;
   xfer_calls = 0;
 
-  assert(display_selftest_run(loopback_xfer) == -1);
-  assert(xfer_calls == 4u);
+  CHECK(display_selftest_run(loopback_xfer) == -1);
+  CHECK(xfer_calls == 4u);
 }
 
 static void test_init_failure_leaves_scan_stopped(void) {
@@ -55,12 +55,14 @@ static void test_init_failure_leaves_scan_stopped(void) {
   /* Mock DR always returns the word just written, which fails the loopback. */
   mock_spi.SR = SPI_SR_TXE | SPI_SR_RXNE;
 
-  assert(board_display_init() == -1);
-  assert(mock_dma.CCR == 0u);
-  assert(mock_dma.CNDTR == 0u);
-  assert(mock_tim.ARR == 0u);
-  assert(mock_tim.BDTR == 0u);
-  assert(mock_tim.CR1 == 0u);
+  CHECK(board_display_init() == -1);
+  CHECK(mock_dma.CCR == 0u);
+  CHECK(mock_dma.CNDTR == 0u);
+  CHECK(mock_tim.ARR == 0u);
+  CHECK(mock_tim.BDTR == 0u);
+  CHECK(mock_tim.CR1 == 0u);
+  CHECK((mock_gpio.BSRR & (1u << 11u)) != 0u);          /* OE# high */
+  CHECK((mock_gpio.BSRR & (1u << (8u + 16u))) != 0u);   /* LE low */
 }
 
 int main(void) {

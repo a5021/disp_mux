@@ -13,6 +13,7 @@ typedef struct {
   volatile uint32_t OSPEEDR;
   volatile uint32_t AFR[2];
   volatile uint32_t ODR;
+  volatile uint32_t BSRR;
 } GPIO_TypeDef;
 
 typedef struct {

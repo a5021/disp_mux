@@ -17,10 +17,10 @@ all: example
 example:
 	$(MAKE) -C examples/stm32f030c8
 
-$(TEST_BIN): $(TEST_SRC) inc/disp_mux.h
+$(TEST_BIN): $(TEST_SRC) inc/disp_mux.h tests/check.h
 	$(HOST_CC) $(HOST_CFLAGS) -Iinc $(TEST_SRC) -o $@
 
-$(BOARD_TEST_BIN): tests/test_board_display.c tests/mock/stm32f0xx.h \
+$(BOARD_TEST_BIN): tests/test_board_display.c tests/check.h tests/mock/stm32f0xx.h \
 		examples/stm32f030c8/src/board_display.c \
 		examples/stm32f030c8/inc/board_display.h src/disp_mux.c inc/disp_mux.h
 	$(HOST_CC) $(HOST_CFLAGS) -Itests/mock -Iinc \

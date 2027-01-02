@@ -33,6 +33,8 @@ Versions follow git tags (`vMAJOR.MINOR.PATCH`).
 
 - GCC bare-metal link warnings and RWX LOAD segment in the STM32F030C8 example
   (`-nostartfiles`, `_init` hook).
+- Latch zero into the LED driver outputs before enabling TIM1 scanning in the
+  STM32F030C8 example, preventing an undefined power-on latch state.
 - Makefile debug builds use a separate `build-debug/` directory and matching
   flags; host unit tests and `make test` target cover both core and board code.
 

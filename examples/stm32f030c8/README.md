@@ -71,7 +71,9 @@ LATCH transfers them to the output latch. `OE#` is held high during reset
 (STP16DP05 has an internal 300 kΩ pull-up; add an external pull-up for drivers
 without one) so outputs stay off until firmware takes control; the STP16DP05
 LE input has an internal 200 kΩ pull-down. During scanning PA11 generates a
-short high blanking pulse around each latch edge.
+short high blanking pulse around each latch edge. During initialization PA11
+is driven high as a GPIO before the pin is switched to TIM1, and PA8 pulses
+once to latch zero before scanning starts.
 
 ## Driver outputs
 
@@ -130,20 +132,23 @@ remain active-high ones for the sink outputs.
 
 ## Power-on self-test
 
-`board_display_init()` runs a loopback over the driver's shift register before
-enabling TIM1 outputs (LE is held low by its internal pull-down, OE# high by its
-internal pull-up):
+Before TIM1 is configured, `board_display_init()` drives PA8 (`LE`) low and
+PA11 (`OE#`) high as GPIO outputs, then runs a loopback over the driver's shift
+register:
 
 - shifts out the unknown power-on contents with `0x0000`;
 - shifts `0xA55A`, `0x5AA5`, `0x0000` and reads SDO through `PA6`;
 - each received word must equal the previous transmitted word (16-bit shift
   register latency);
+- pulses `LE` high then low while `OE#` is high, latching zero into the output
+  latch before TIM1 outputs are enabled;
 - returns `0` on success, `-1` on mismatch. On failure `main()` does not start
   the scan, so the display stays blank.
 
-This checks the MCU SPI, SDO wiring and the 16-bit shift register. It does not
-test LED outputs, driver outputs or MOSFET switches; the STP16DP05 output
-error-detection mode is not used by this example.
+This checks the MCU SPI, SDO wiring and the 16-bit shift register, and prevents
+an undefined power-on latch state from reaching the LEDs. It does not test LED
+outputs, driver outputs or MOSFET switches; the STP16DP05 output error-detection
+mode is not used by this example.
 
 ## How the connection works in software
 
@@ -152,11 +157,13 @@ error-detection mode is not used by this example.
 1. Enables GPIOA, DMA1, SPI1 and TIM1 clocks (HSI 8 MHz default).
 2. Calls `disp_init(slot_select)` with slot selects
    `0x0200`, `0x0400`, `0x0800`, `0x1000`.
-3. Configures PA5/PA7 as SPI1 SCK/MOSI, PA8/PA11 as TIM1 CH1/CH4 (medium
-   GPIO speed), SPI1 as a 16-bit master at 4 MHz, and runs the shift-register
-   self-test through SDO/PA6. It returns early on failure.
-4. Configures DMA1 channel 5 circular (4 halfwords from `disp_frame` to
-   `SPI1->DR`) and TIM1 center-aligned PWM:
+3. Configures PA5/PA7 as SPI1 SCK/MOSI (PA6 as MISO), PA8/PA11 as GPIO
+   outputs with `LE` low and `OE#` high (medium GPIO speed), SPI1 as a 16-bit
+   master at 4 MHz, and runs the shift-register self-test through SDO/PA6. It
+   returns early on failure with `OE#` left high.
+4. Pulses `LE` to latch zero into the driver outputs, switches PA8/PA11 to
+   TIM1 CH1/CH4, and configures DMA1 channel 5 circular (4 halfwords from
+   `disp_frame` to `SPI1->DR`) and TIM1 center-aligned PWM:
    - `ARR = 9999`: 2.5 ms period;
    - `RCR = 1`: update/DMA every 2.5 ms;
    - `CCR1 = 1` (`LATCH`), `CCR4 = 180` (`OUT_E` blanking).

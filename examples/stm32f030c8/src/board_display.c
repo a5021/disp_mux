@@ -10,25 +10,23 @@ static const uint16_t slot_select[DISP_MUX_SLOTS] = {
 };
 
 static void display_gpio_init(void) {
-  const uint32_t pin_mask = (3u << (5u * 2u)) | (3u << (6u * 2u)) |
-                            (3u << (7u * 2u)) | (3u << (8u * 2u)) |
-                            (3u << (11u * 2u));
+  const uint32_t spi_mask = (3u << (5u * 2u)) | (3u << (6u * 2u)) |
+                            (3u << (7u * 2u));
+  const uint32_t ctrl_mask = (3u << (8u * 2u)) | (3u << (11u * 2u));
   const uint32_t speed_mask = (3u << (5u * 2u)) | (3u << (7u * 2u)) |
                               (3u << (8u * 2u)) | (3u << (11u * 2u));
-  const uint32_t af_mask = (0xFu << 0u) | (0xFu << 12u);
 
-  /* PA5/PA7 = SPI1 SCK/MOSI (AF0), PA6 = MISO, PA8/PA11 = TIM1 CH1/CH4 (AF2). */
-  GPIOA->MODER = (GPIOA->MODER & ~pin_mask) |
+  /* PA5/PA7 = SPI1 SCK/MOSI (AF0), PA6 = MISO; PA8/PA11 are GPIO for now. */
+  GPIOA->BSRR = (1u << 11u) | (1u << (8u + 16u)); /* OE# high, LE low */
+  GPIOA->MODER = (GPIOA->MODER & ~(spi_mask | ctrl_mask)) |
                  (2u << (5u * 2u)) | (2u << (6u * 2u)) | (2u << (7u * 2u)) |
-                 (2u << (8u * 2u)) | (2u << (11u * 2u));
+                 (1u << (8u * 2u)) | (1u << (11u * 2u));
   /* Medium speed (01) for the 4 MHz SPI clock/data and latch/blank outputs. */
   GPIOA->OSPEEDR = (GPIOA->OSPEEDR & ~speed_mask) |
                    (1u << (5u * 2u)) | (1u << (7u * 2u)) |
                    (1u << (8u * 2u)) | (1u << (11u * 2u));
   GPIOA->AFR[0] &= ~((0xFu << (4u * 5u)) | (0xFu << (4u * 6u)) |
                      (0xFu << (4u * 7u)));
-  GPIOA->AFR[1] = (GPIOA->AFR[1] & ~af_mask) | (2u << 0u) | (2u << 12u);
-  GPIOA->ODR |= (1u << 8u) | (1u << 11u);
 }
 
 static void display_spi_init(void) {
@@ -65,6 +63,24 @@ static int display_selftest(void) {
   return display_selftest_run(display_spi_xfer);
 }
 
+/* Latch the cleared shift register into the outputs while OE# is high. */
+static void display_latch_zero(void) {
+  GPIOA->BSRR = (1u << 8u); /* LE high */
+  for (volatile unsigned i = 0u; i < 16u; i++) {
+  }
+  GPIOA->BSRR = (1u << (8u + 16u)); /* LE low */
+}
+
+/* Switch LATCH/OE# from setup GPIOs to TIM1 alternate functions. */
+static void display_tim_gpio_init(void) {
+  const uint32_t ctrl_mask = (3u << (8u * 2u)) | (3u << (11u * 2u));
+  const uint32_t af_mask = (0xFu << 0u) | (0xFu << 12u);
+
+  GPIOA->MODER = (GPIOA->MODER & ~ctrl_mask) |
+                 (2u << (8u * 2u)) | (2u << (11u * 2u));
+  GPIOA->AFR[1] = (GPIOA->AFR[1] & ~af_mask) | (2u << 0u) | (2u << 12u);
+}
+
 static void display_dma_init(void) {
   DMA1_Channel5->CNDTR = DISP_MUX_SLOTS;
   DMA1_Channel5->CPAR = (uint32_t)(uintptr_t)&SPI1->DR;
@@ -96,6 +112,8 @@ int board_display_init(void) {
   display_gpio_init();
   display_spi_init();
   if (display_selftest() != 0) return -1;
+  display_latch_zero();
+  display_tim_gpio_init();
   display_dma_init();
   display_tim_init();
   return 0;
